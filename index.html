@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Credit Card Fraud Detection</title>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+
+    <!-- Teachable Machine -->
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(120deg, #141e30, #243b55);
+            text-align: center;
+            padding: 30px 10px;
+        }
+
+        .container {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            margin: auto;
+            padding: 25px;
+            border-radius: 15px;
+        }
+
+        h1 {
+            color: #173b65;
+        }
+
+        input {
+            margin: 20px;
+            max-width: 100%;
+        }
+
+        img {
+            max-width: 100%;
+            max-height: 250px;
+            border-radius: 10px;
+            margin: 15px auto;
+        }
+
+        button {
+            background: #1769aa;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 17px;
+        }
+
+        button:disabled {
+            background: gray;
+            cursor: not-allowed;
+        }
+
+        #result {
+            margin-top: 20px;
+            color: #173b65;
+            font-size: 18px;
+        }
+
+        #status {
+            color: #555;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Credit Card Fraud Detection</h1>
+
+    <p>Upload an image to detect the transaction.</p>
+
+    <input type="file" id="imageInput" accept="image/*">
+
+    <br>
+
+    <img id="uploadedImage" style="display:none;">
+
+    <br>
+
+    <button id="predictButton" disabled>
+        Predict
+    </button>
+
+    <p id="status">Loading model...</p>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+    const URL =
+        "https://teachablemachine.withgoogle.com/models/C1EZc-LdN/";
+
+    let model;
+    let imageReady = false;
+
+    const imageInput = document.getElementById("imageInput");
+    const uploadedImage = document.getElementById("uploadedImage");
+    const predictButton = document.getElementById("predictButton");
+    const statusText = document.getElementById("status");
+    const result = document.getElementById("result");
+
+    // Load model
+    async function init() {
+        try {
+            statusText.innerText = "Loading AI model...";
+
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+
+            model = await tmImage.load(modelURL, metadataURL);
+
+            statusText.innerText = "Model loaded successfully!";
+            predictButton.disabled = false;
+
+        } catch (error) {
+            console.error("Model error:", error);
+
+            statusText.innerText =
+                "Model failed to load. Check model link and internet connection.";
+        }
+    }
+
+    // Upload image
+    imageInput.addEventListener("change", function(event) {
+
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            alert("Please upload a valid image.");
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+
+            uploadedImage.onload = function() {
+                uploadedImage.style.display = "block";
+                imageReady = true;
+
+                result.innerHTML = "";
+                statusText.innerText = "Image uploaded successfully!";
+            };
+
+            uploadedImage.src = e.target.result;
+        };
+
+        reader.onerror = function() {
+            statusText.innerText = "Unable to read the image.";
+        };
+
+        reader.readAsDataURL(file);
+    });
+
+    // Predict image
+    predictButton.addEventListener("click", async function() {
+
+        if (!model) {
+            alert("Model is not loaded yet.");
+            return;
+        }
+
+        if (!imageReady) {
+            alert("Please upload an image first.");
+            return;
+        }
+
+        try {
+            predictButton.disabled = true;
+            statusText.innerText = "Analyzing image...";
+            result.innerHTML = "";
+
+            const predictions = await model.predict(uploadedImage);
+
+            predictions.sort((a, b) =>
+                b.probability - a.probability
+            );
+
+            const best = predictions[0];
+
+            result.innerHTML =
+                "<h2>Prediction: " + best.className + "</h2>" +
+                "<h3>Confidence: " +
+                (best.probability * 100).toFixed(2) +
+                "%</h3>";
+
+            predictions.forEach(function(p) {
+                result.innerHTML +=
+                    "<p>" + p.className + " : " +
+                    (p.probability * 100).toFixed(2) +
+                    "%</p>";
+            });
+
+            statusText.innerText = "Prediction completed!";
+
+        } catch (error) {
+            console.error("Prediction error:", error);
+            statusText.innerText = "Prediction failed. Try another image.";
+        }
+
+        predictButton.disabled = false;
+    });
+
+    init();
+</script>
+
+</body>
+</html>
